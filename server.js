@@ -191,12 +191,31 @@ async function connectTikTok() {
     retryTimer = setTimeout(() => { if (conn === mine) { conn = null; connectTikTok(); } }, sn * 1000);
   };
 
+  // --- TANI KAYDI: TikTok'tan ne geliyor, kara pencerede gorunsun ---
+  let evCount = 0, evTypes = {};
+  try {
+    mine.on(ControlEvent.WEBSOCKET_CONNECTED, () => log('TANI: TikTok websocket acildi (olaylar gelmeye hazir).'));
+    mine.on(ControlEvent.CONNECTED, () => log('TANI: baglanti kuruldu.'));
+    mine.on(ControlEvent.DECODED_DATA, (ev) => {
+      evCount++;
+      const t = String(ev || '');
+      evTypes[t] = (evTypes[t] || 0) + 1;
+    });
+    setInterval(() => {
+      if (conn !== mine) return;
+      log('TANI: son 30 sn icinde gelen TikTok olay sayisi =', evCount, JSON.stringify(evTypes));
+      evCount = 0; evTypes = {};
+    }, 30000).unref();
+  } catch (e) { log('TANI kaydi kurulamadi:', e.message); }
+
   mine.on(WebcastEvent.CHAT, d => {
     const text = d.comment || '';
+    log('YORUM:', userName(d.user), '->', text);
     if (!text) return;
     broadcast({ type: 'chat', user: userName(d.user), text: text });
   });
   mine.on(WebcastEvent.LIKE, d => {
+    log('BEGENI:', userName(d.user), d.likeCount);
     broadcast({ type: 'like', user: userName(d.user), count: Math.max(1, Math.min(parseInt(d.likeCount, 10) || 1, 15)) });
   });
   mine.on(WebcastEvent.GIFT, d => {
