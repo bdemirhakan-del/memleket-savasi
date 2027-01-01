@@ -160,10 +160,10 @@ let conn = null, retryTimer = null, firstGiftLogged = false, stopped = false;
 
 function userName(u) {
   if (!u) return 'Biri';
-  return String(u.nickname || u.uniqueId || 'Biri').slice(0, 24);
+  return String(u.nickname || u.uniqueId || u.displayId || 'Biri').slice(0, 24);
 }
 function giftCoins(d) {
-  const g = d.giftDetails || {};
+  const g = d.giftDetails || d.gift || {};
   const v = g.diamondCount ?? d.diamondCount ?? g.diamond_count ?? d.diamond_count ?? 1;
   const n = Number(v);
   return n > 0 ? n : 1;
@@ -209,26 +209,27 @@ async function connectTikTok() {
   } catch (e) { log('TANI kaydi kurulamadi:', e.message); }
 
   mine.on(WebcastEvent.CHAT, d => {
-    const text = d.comment || '';
+    const text = d.comment || d.content || '';
     log('YORUM:', userName(d.user), '->', text);
     if (!text) return;
     broadcast({ type: 'chat', user: userName(d.user), text: text });
   });
   mine.on(WebcastEvent.LIKE, d => {
     log('BEGENI:', userName(d.user), d.likeCount);
-    broadcast({ type: 'like', user: userName(d.user), count: Math.max(1, Math.min(parseInt(d.likeCount, 10) || 1, 15)) });
+    broadcast({ type: 'like', user: userName(d.user), count: Math.max(1, Math.min(parseInt(d.likeCount ?? d.count, 10) || 1, 15)) });
   });
   mine.on(WebcastEvent.GIFT, d => {
-    const type = d.giftDetails ? d.giftDetails.giftType : d.giftType;
+    const gd0 = d.giftDetails || d.gift || {};
+    const type = gd0.giftType ?? gd0.type ?? d.giftType;
     if (type === 1 && !d.repeatEnd) return; // seri devam ediyor, bitince sayacağız
-    const gd = d.giftDetails || {};
+    const gd = gd0;
     if (!firstGiftLogged) { // ilk hediyede alan adlarını kaydet (kontrol için)
       firstGiftLogged = true;
-      try { log('İlk hediye alanları:', JSON.stringify({ giftName: gd.giftName || d.giftName, coins: giftCoins(d), repeatCount: d.repeatCount, keys: Object.keys(gd).slice(0, 25) })); } catch (e) {}
+      try { log('İlk hediye alanları:', JSON.stringify({ giftName: gd.giftName || gd.name || d.giftName, coins: giftCoins(d), repeatCount: d.repeatCount, keys: Object.keys(gd).slice(0, 25) })); } catch (e) {}
     }
     broadcast({
       type: 'gift', user: userName(d.user),
-      giftName: String(gd.giftName || d.giftName || 'Hediye'),
+      giftName: String(gd.giftName || gd.name || d.giftName || 'Hediye'),
       coins: giftCoins(d), count: Math.max(1, parseInt(d.repeatCount, 10) || 1)
     });
   });
